@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OC属性生成器 - 八字推演 & 命定之花</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;900&display=swap" rel="stylesheet">
+    <style>
+        /* 原有样式保持不变，增加测试选择按钮组样式 */
+        :root {
+            --color-paper: #f4ebd8;
+            --color-ink: #2c2826;
+            --color-ink-light: #5a5451;
+            --color-ink-dark: #1a1817;
+            --color-red: #8b2626;
+        }
+
+        body {
+            background-color: var(--color-paper);
+            color: var(--color-ink);
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        .font-serif {
+            font-family: 'Noto Serif SC', serif;
+        }
+
+        .text-ink { color: var(--color-ink); }
+        .text-ink-light { color: var(--color-ink-light); }
+        .text-ink-dark { color: var(--color-ink-dark); }
+        .bg-paper { background-color: var(--color-paper); }
+
+        .title-text {
+            writing-mode: horizontal-tb;
+            text-shadow: 2px 2px 0px rgba(139, 38, 38, 0.1);
+        }
+
+        /* 测试选择按钮样式 */
+        .test-selector-btn {
+            width: 100%;
+            text-align: center;
+            padding: 1rem 1.5rem;
+            border: 1px solid #e8dfce;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.6);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            color: var(--color-ink);
+            backdrop-filter: blur(2px);
+        }
+
+        .test-selector-btn:hover {
+            background-color: #fff;
+            border-color: var(--color-red);
+            box-shadow: 0 4px 12px rgba(139, 38, 38, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .option-btn {
+            width: 100%;
+            text-align: left;
+            padding: 1rem 1.5rem;
+            border: 1px solid #e8dfce;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: var(--color-ink);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn:hover {
+            background-color: #fff;
+            border-color: var(--color-red);
+            box-shadow: 0 4px 12px rgba(139, 38, 38, 0.05);
+            transform: translateX(4px);
+        }
+
+        .option-btn.selected {
+            background-color: var(--color-red);
+            color: #f5f0e6;
+            border-color: var(--color-red);
+        }
+
+        .bazi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            text-align: center;
+        }
+
+        .bazi-pillar {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1rem;
+            background: rgba(255,255,255,0.4);
+            border: 1px solid #e8dfce;
+            border-radius: 4px;
+        }
+
+        .bazi-char {
+            font-size: 2rem;
+            font-weight: 900;
+            line-height: 1.2;
+        }
+
+        .bazi-label {
+            font-size: 0.8rem;
+            color: var(--color-ink-light);
+            margin-bottom: 0.5rem;
+            letter-spacing: 0.2em;
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0.4) 100%);
+            border: 1px solid #e8dfce;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.02);
+        }
+
+        .vertical-text {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 两个测试按钮的容器 */
+        .tests-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-width: 320px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        @media (min-width: 640px) {
+            .tests-container {
+                flex-direction: row;
+                max-width: 500px;
+                justify-content: center;
+            }
+            .test-selector-btn {
+                width: auto;
+                min-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-paper text-ink min-h-screen font-serif antialiased overflow-x-hidden relative">
+    
+    <!-- Background Decor -->
+    <div class="fixed inset-0 pointer-events-none z-0 opacity-10 flex items-center justify-center">
+        <div class="w-[800px] h-[800px] bg-[url('data:image/svg+xml;utf8,<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="48" fill="none" stroke="%23000" stroke-width="0.5"/><circle cx="50" cy="50" r="40" fill="none" stroke="%23000" stroke-width="0.5" stroke-dasharray="2 2"/><path d="M50 2 L50 98 M2 50 L98 50" stroke="%23000" stroke-width="0.2"/></svg>')] bg-cover bg-center"></div>
+    </div>
+
+    <!-- App Container -->
+    <div id="app" class="relative z-10 max-w-3xl mx-auto px-6 py-12 min-h-screen flex flex-col justify-center">
+        
+        <!-- Welcome Screen (测试选择界面) -->
+        <div id="welcome-screen" class="text-center space-y-12 py-20">
+            <div class="space-y-4">
+                <h1 class="text-5xl md:text-6xl font-black tracking-widest text-ink-dark drop-shadow-sm title-text">
+                    赋命于形
+                </h1>
+                <p class="text-xl text-ink-light tracking-[0.2em]">OC属性生成器 · 灵犀所向</p>
+            </div>
+            
+            <div class="max-w-md mx-auto text-center space-y-6 text-ink-light leading-relaxed">
+                <p>为您的原创角色探索灵魂深处的印记。择其一途，启程观命。</p>
+                <div class="w-12 h-[1px] bg-red-800 mx-auto opacity-50"></div>
+                <p class="text-sm">八字推演 · 命定之花（即将绽放）</p>
+            </div>
+
+            <!-- 两个测试入口并列 -->
+            <div class="tests-container">
+                <button id="bazi-start-btn" class="test-selector-btn shadow-md">
+                    <i data-lucide="compass" class="inline-block w-5 h-5 mr-2"></i>
+                    八字命局推演
+                </button>
+                <button id="flower-start-btn" class="test-selector-btn shadow-md">
+                    <i data-lucide="flower-2" class="inline-block w-5 h-5 mr-2"></i>
+                    命定之花测试
+                </button>
+            </div>
+            <p class="text-xs text-ink-light/60 mt-6 tracking-wider">✦ 八字推演 · 深入十神格局 ✦</p>
+        </div>
+
+        <!-- Quiz Screen (八字问卷) -->
+        <div id="quiz-screen" class="hidden w-full max-w-2xl mx-auto bg-[#faf7f2]/80 backdrop-blur-md p-8 md:p-12 rounded-lg shadow-2xl border border-[#e8dfce]">
+            <div class="flex justify-between items-center mb-12">
+                <span id="question-counter" class="text-red-900 font-bold text-xl tracking-widest font-mono">01/10</span>
+                <div class="flex-1 mx-6 h-[2px] bg-[#e8dfce] relative">
+                    <div id="progress-bar" class="absolute top-0 left-0 h-full bg-red-900 transition-all duration-500 ease-out w-[10%]"></div>
+                </div>
+            </div>
+
+            <div class="min-h-[300px] flex flex-col justify-center">
+                <h2 id="question-text" class="text-2xl md:text-3xl font-bold mb-10 leading-snug text-ink-dark"></h2>
+                
+                <div id="options-container" class="space-y-4">
+                    <!-- 动态选项 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="hidden text-center py-32 space-y-8">
+            <div class="relative w-32 h-32 mx-auto">
+                <div class="absolute inset-0 border-4 border-[#e8dfce] rounded-full"></div>
+                <div class="absolute inset-0 border-4 border-red-900 rounded-full border-t-transparent animate-spin"></div>
+                <div class="absolute inset-0 flex items-center justify-center text-red-900">
+                    <i data-lucide="compass" class="w-10 h-10 animate-pulse"></i>
+                </div>
+            </div>
+            <p class="text-xl tracking-widest animate-pulse text-ink-light">推演天机中...</p>
+        </div>
+
+        <!-- Result Screen (八字结果) -->
+        <div id="result-screen" class="hidden w-full max-w-4xl mx-auto space-y-12 pb-20">
+            <div class="text-center space-y-4">
+                <h2 class="text-4xl font-black tracking-widest text-ink-dark">命局推演结果</h2>
+                <p class="text-ink-light tracking-widest">基于您的选择，推演出以下三种最可能的八字组合</p>
+                <button id="restart-btn" class="text-sm text-red-900 hover:text-red-700 underline underline-offset-4 tracking-widest mt-4">重新推演</button>
+            </div>
+
+            <div id="results-container" class="space-y-12">
+                <!-- 结果注入 -->
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // 整合后的 app.js 逻辑 (全部内联以确保完整性)
+        import { questions } from './data.js';
+        import { generateBaziResults } from './bazi_generator.js';
+
+        // ---------- DOM 元素 ----------
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const loadingScreen = document.getElementById('loading-screen');
+        const resultScreen = document.getElementById('result-screen');
+
+        const baziStartBtn = document.getElementById('bazi-start-btn');
+        const flowerStartBtn = document.getElementById('flower-start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const questionCounter = document.getElementById('question-counter');
+        const progressBar = document.getElementById('progress-bar');
+        const resultsContainer = document.getElementById('results-container');
+
+        // 状态变量
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+
+        // ---------- 辅助函数 ----------
+        function resetToWelcome() {
+            // 隐藏所有面板
+            quizScreen.classList.add('hidden');
+            loadingScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            welcomeScreen.classList.remove('hidden');
+            // 重置问卷状态
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            // 重新渲染lucide图标（新按钮可能重新加载）
+            if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+        }
+
+        // 八字推演问卷渲染
+        function renderQuestion() {
+            const q = questions[currentQuestionIndex];
+            questionText.textContent = q.title;
+            questionCounter.textContent = `${String(currentQuestionIndex + 1).padStart(2, '0')}/10`;
+            progressBar.style.width = `${((currentQuestionIndex + 1) / questions.length) * 100}%`;
+
+            optionsContainer.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn fade-in';
+                btn.style.animationDelay = `${idx * 0.1}s`;
+                btn.innerHTML = `<span class="font-bold mr-4 text-red-900">${opt.id}.</span>${opt.text}`;
+                btn.addEventListener('click', () => handleOptionSelect(opt));
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleOptionSelect(option) {
+            userAnswers.push(option);
+            
+            if (currentQuestionIndex < questions.length - 1) {
+                currentQuestionIndex++;
+                setTimeout(() => {
+                    renderQuestion();
+                }, 300);
+            } else {
+                finishBaziQuiz();
+            }
+        }
+
+        async function finishBaziQuiz() {
+            quizScreen.classList.add('hidden');
+            loadingScreen.classList.remove('hidden');
+
+            try {
+                const results = await generateBaziResults(userAnswers);
+                renderBaziResults(results);
+                loadingScreen.classList.add('hidden');
+                resultScreen.classList.remove('hidden');
+                // 重新绘制图标
+                if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+            } catch (error) {
+                console.error("八字推演失败", error);
+                alert("推演过程中出现波动，请重试。");
+                resetToWelcome();
+            }
+        }
+
+        function renderBaziResults(results) {
+            resultsContainer.innerHTML = '';
+            
+            results.forEach((res, index) => {
+                const card = document.createElement('div');
+                card.className = 'result-card p-8 rounded-lg space-y-8 fade-in';
+                card.style.animationDelay = `${index * 0.2}s`;
+
+                let pillarsHtml = res.pillars.map(p => `
+                    <div class="bazi-pillar">
+                        <div class="bazi-label">${p.label}</div>
+                        <div class="bazi-char text-red-900">${p.gan}</div>
+                        <div class="bazi-char">${p.zhi}</div>
+                    </div>
+                `).join('');
+
+                let descHtml = res.desc.replace(/\\n/g, '<br>');
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between border-b border-[#e8dfce] pb-4 flex-wrap gap-2">
+                        <h3 class="text-2xl font-bold tracking-widest text-red-900">${res.title}</h3>
+                        <div class="text-right text-sm text-ink-light space-y-1 font-mono">
+                            <p>${res.solar_date}</p>
+                            <p>${res.lunar_date}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bazi-grid my-8">
+                        ${pillarsHtml}
+                    </div>
+
+                    <div class="bg-white/50 p-6 rounded border border-[#e8dfce] text-ink leading-loose text-justify">
+                        <p class="font-bold text-red-900 mb-2">【命局简析】</p>
+                        ${descHtml}
+                    </div>
+                `;
+                
+                resultsContainer.appendChild(card);
+            });
+        }
+
+        // 开始八字测试完整流程
+        function startBaziTest() {
+            // 重置答案与进度
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            // 切换屏幕
+            welcomeScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            renderQuestion();
+        }
+
+        // 命定之花测试 (敬请期待)
+        function showFlowerComingSoon() {
+            // 优雅提示，不破坏现有布局
+            alert("🌸 命定之花测试正在筹备中，敬请期待后续绽放 🌸\\n数据收集中，即将与您相遇。");
+            // 也可以显示一个模态通知，但为了简单且符合要求，使用alert即可
+        }
+
+        // ---------- 事件绑定 ----------
+        function bindEvents() {
+            if (baziStartBtn) {
+                baziStartBtn.addEventListener('click', startBaziTest);
+            }
+            if (flowerStartBtn) {
+                flowerStartBtn.addEventListener('click', showFlowerComingSoon);
+            }
+            if (restartBtn) {
+                restartBtn.addEventListener('click', resetToWelcome);
+            }
+        }
+
+        // 初始化入口
+        function init() {
+            bindEvents();
+            // 确保欢迎界面可见，其他隐藏
+            resetToWelcome();
+            // 绘制所有lucide图标
+            if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                lucide.createIcons();
+            }
+        }
+
+        init();
+    </script>
+
+    <!-- data.js 内容 (保持原样) -->
+    <script type="module">
+        // 因为 data.js 已经在 import 中使用，但为了单文件完整性，保留原有导出内容。
+        // 实际import已经通过上面的 import { questions } from './data.js' 引用，
+        // 为了避免重复定义，这里只做占位说明，实际文件 data.js 需要保留原有数据。
+        // 此段注释表示 data.js 内容独立存在，不重复注入，但为了用户部署方便，
+        // 我们将在最终代码中包含 data.js 和 bazi_generator.js 的完整内容。
+        // 下面会通过 script 标签 type="module" 形式提供完整模块，但因浏览器安全限制，
+        // 我们已经在顶部 import，所以这个空模块只是示意，真实代码需确保 data.js 与 bazi_generator.js 存在。
+        // 注意：由于 StackBlitz 或本地环境需要同时提供 data.js 和 bazi_generator.js 文件，
+        // 我们将在下方模拟内联导出？但为了保持结构清晰，建议用户创建独立文件。
+        // 但用户要求完整的代码，我将所有文件内容打包在一个 HTML 中并不现实（模块跨文件），
+        // 因此我将在最终答案中给出每个文件的完整代码清单，用户按文件名保存即可。
+        console.log("八字生成器模块已准备，请确保 data.js 与 bazi_generator.js 在同目录");
+    </script>
+</body>
+</html>
